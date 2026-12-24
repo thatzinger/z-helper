@@ -72,13 +72,20 @@ namespace GHelper.AutoUpdate
             return null;
         }
 
+        // .NET counts 1.0.0 as newer than 1.0, so parts that are not given count as 0
+        public static bool IsNewer(Version release, Version current)
+        {
+            static Version Full(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
+            return Full(release) > Full(current);
+        }
+
         private async Task CheckAsync()
         {
             try
             {
                 using var client = Client();
                 Release? release = Parse(await client.GetStringAsync($"https://api.github.com/repos/{ZBuild.Repository}/releases/latest"));
-                if (release is null || release.Version <= new Version(ZBuild.Version))
+                if (release is null || !IsNewer(release.Version, typeof(ZBuild).Assembly.GetName().Version!))
                 {
                     Logger.WriteLine($"No newer version than {ZBuild.Version}");
                     return;
