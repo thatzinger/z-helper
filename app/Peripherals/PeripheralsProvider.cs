@@ -600,6 +600,7 @@ namespace GHelper.Peripherals
             DetectHeadset(new Clavis());
             DetectHeadset(new DeltaS());
             DetectHeadset(new CetraRgb());
+            DetectHeadset(new CetraOpen());
             DetectHeadset(new StrixGo24());
         }
 
