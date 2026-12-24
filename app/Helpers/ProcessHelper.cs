@@ -20,6 +20,8 @@ namespace GHelper.Helpers
 
         public static void CheckAlreadyRunning()
         {
+            ZBuild.StopIfOfficialIsRunning();
+
             var sec = new EventWaitHandleSecurity();
             sec.AddAccessRule(new EventWaitHandleAccessRule(
                 new SecurityIdentifier(WellKnownSidType.AuthenticatedUserSid, null),

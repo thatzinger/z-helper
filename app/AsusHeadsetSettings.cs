@@ -286,6 +286,7 @@ namespace GHelper
             comboBoxAncLevel.SelectedIndex = headset.AncLevel;
             panelAncLevel.Enabled = headset.AncMode == 1;
             checkBoxDirac.Checked = headset.Dirac;
+            VisualizeCetra();
         }
 
         private void VisualizeEnergy()

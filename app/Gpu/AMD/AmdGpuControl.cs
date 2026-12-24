@@ -212,6 +212,13 @@ public class AmdGpuControl : IGpuControl
                 Sensor(log, ADLSensorType.PMLOG_ASIC_POWER));
     }
 
+    public (int? use, int? clock, int? memory, int? temp) GetiGpuReadings()
+    {
+        if (!GetPMLogiGpu(out ADLPMLogDataOutput log)) return default;
+        return (Sensor(log, ADLSensorType.PMLOG_INFO_ACTIVITY_GFX), Sensor(log, ADLSensorType.PMLOG_CLK_GFXCLK), Sensor(log, ADLSensorType.PMLOG_CLK_MEMCLK),
+                GetiGpuSensors().temp);
+    }
+
     public int? GetGpuClock()
     {
         if (!IsValid || !GetPMLog(out ADLPMLogDataOutput log)) return null;

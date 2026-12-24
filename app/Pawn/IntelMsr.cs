@@ -17,7 +17,7 @@ namespace PawnIO
 
         public bool Initialize(Assembly assembly)
         {
-            string name = assembly.GetName().Name + ".IntelMSR.bin";
+            string name = "GHelper.IntelMSR.bin";
             using var stream = assembly.GetManifestResourceStream(name)
                 ?? throw new InvalidOperationException($"Embedded resource '{name}' not found.");
             using var ms = new MemoryStream();

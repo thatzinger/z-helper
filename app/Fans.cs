@@ -321,8 +321,8 @@ namespace GHelper
             trackHysteresisUp.AccessibleName = labelHysteresisUp.Text;
             trackHysteresisDown.AccessibleName = labelHysteresisDown.Text;
 
-            chartCPU.AccessibleName = "CPU fan curve";
-            chartGPU.AccessibleName = "GPU fan curve";
+            chartCPU.AccessibleName = AppConfig.NoGpu() ? "Left laptop fan curve" : "CPU fan curve";
+            chartGPU.AccessibleName = AppConfig.NoGpu() ? "Right laptop fan curve" : "GPU fan curve";
             chartMid.AccessibleName = "Mid fan curve";
             chartXGM.AccessibleName = "XG Mobile fan curve";
         }
@@ -860,10 +860,10 @@ namespace GHelper
             switch (device)
             {
                 case AsusFan.CPU:
-                    title = Properties.Strings.FanProfileCPU + scale;
+                    title = (AppConfig.NoGpu() ? "Left Laptop Fan" : Properties.Strings.FanProfileCPU) + scale;
                     break;
                 case AsusFan.GPU:
-                    title = Properties.Strings.FanProfileGPU + scale;
+                    title = (AppConfig.NoGpu() ? "Right Laptop Fan" : Properties.Strings.FanProfileGPU) + scale;
                     break;
                 case AsusFan.Mid:
                     title = Properties.Strings.FanProfileMid + scale;

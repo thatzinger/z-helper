@@ -501,7 +501,7 @@ namespace GHelper.Peripherals.Headset
             WriteForResponse(new byte[] { reportId, 0x51, 0x10, 0x00, 0x00, 0x00 });
         }
 
-        public void SetLighting(HeadsetLightingMode mode, int brightness, Color color)
+        public virtual void SetLighting(HeadsetLightingMode mode, int brightness, Color color)
         {
             if (!HasRGB()) return;
 
@@ -601,7 +601,7 @@ namespace GHelper.Peripherals.Headset
             return true;
         }
 
-        public void ReadAudio()
+        public virtual void ReadAudio()
         {
             if (!IsDeviceReady) return;
 
@@ -633,7 +633,7 @@ namespace GHelper.Peripherals.Headset
             }
         }
 
-        public void SetVoicePrompt(int value)
+        public virtual void SetVoicePrompt(int value)
         {
             WriteForResponse(new byte[] { reportId, 0x41, 0x0A, 0x00, 0x00, (byte)value });
             VoicePrompt = value;
@@ -666,7 +666,7 @@ namespace GHelper.Peripherals.Headset
             Logger.WriteLine(GetDisplayName() + ": Dirac " + (enabled ? "on" : "off"));
         }
 
-        public void SetEqualizerBand(int band, int gain)
+        public virtual void SetEqualizerBand(int band, int gain)
         {
             if (!EqualizerEnabled) SetEqualizer(true);
 
@@ -675,7 +675,7 @@ namespace GHelper.Peripherals.Headset
             Logger.WriteLine(GetDisplayName() + $": Equalizer band {band} gain {gain}");
         }
 
-        public void SetEqualizer(bool enabled)
+        public virtual void SetEqualizer(bool enabled)
         {
             WriteForResponse(new byte[] { reportId, 0x41, 0x03, 0x00, 0x00, (byte)(enabled ? 1 : 0) });
             EqualizerEnabled = enabled;
@@ -683,7 +683,7 @@ namespace GHelper.Peripherals.Headset
         }
 
         // the table right after the enable is ignored by the firmware, so pause and then send every band as well
-        public void SetEqualizerGains(byte[] gains)
+        public virtual void SetEqualizerGains(byte[] gains)
         {
             WriteForResponse(new byte[] { reportId, 0x41, 0x03, 0x00, 0x00, 0x01 });
             Thread.Sleep(100);

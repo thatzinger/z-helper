@@ -544,6 +544,7 @@ public static class HardwareControl
                     _apuChannel = new EnergyChannel("Apu Power");
                     _cpuChannel = new EnergyChannel("CPU Power");
                     Logger.WriteLine("Power source: Energy Meter APU/CPU channels");
+                    _gpuChannel = new EnergyChannel("GPU Power");
                 }
                 catch { }
 
@@ -651,7 +652,7 @@ public static class HardwareControl
         }
     }
 
-    private static EnergyChannel? _cpuChannel, _apuChannel;
+    private static EnergyChannel? _cpuChannel, _apuChannel, _gpuChannel;
 
     private static float? GetCoresPower()
     {
@@ -701,6 +702,13 @@ public static class HardwareControl
         return null;
     }
 
+    // CPU cores, integrated graphics and the whole chip, null until the counters are ready
+    public static (float? cpu, float? gpu, float? chip) GetApuPower()
+    {
+        InitCPUPowerAsync();
+        return (_cpuChannel?.Sample(), _gpuChannel?.Sample(), _apuChannel?.Sample());
+    }
+
     public static void ResetCPUPowerCounter()
     {
         _cpuPowerReadErrors = 0;
@@ -738,6 +746,26 @@ public static class HardwareControl
 
         if (deltaTotal <= 0) return 0;
         return Math.Clamp((int)Math.Round((1.0 - (double)deltaIdle / deltaTotal) * 100), 0, 100);
+    }
+
+    private static (long idle, long total, long tick) _load;
+
+    // Average since the previous call, for the main window. It keeps its own starting point,
+    // so it does not disturb the readings of the overlay and the monitor.
+    public static int? GetCPULoad()
+    {
+        static (long idle, long total, long tick) Now() =>
+            GetSystemTimes(out long idle, out long kernel, out long user) ? (idle, kernel + user, Environment.TickCount64) : default;
+
+        if (Environment.TickCount64 - _load.tick > 10_000) // first time, or the window was closed for a while
+        {
+            _load = Now();
+            Thread.Sleep(400);
+        }
+        var now = Now();
+        long total = now.total - _load.total, idle = now.idle - _load.idle;
+        _load = now;
+        return total > 0 ? (int)Math.Clamp(Math.Round(100.0 * (total - idle) / total), 0, 100) : null;
     }
 
     private static PerformanceCounter? _cpuPerfCounter;

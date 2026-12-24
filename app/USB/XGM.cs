@@ -45,9 +45,11 @@ namespace GHelper.USB
             return GetDevice() is not null;
         }
 
+        private static readonly object _lock = new();
+
         public static void Write(byte[] data)
         {
-            try
+            lock (_lock) try
             {
                 HidDevice? device = GetDevice();
                 if (device is null)
@@ -71,6 +73,33 @@ namespace GHelper.USB
 
         }
 
+        // Fan speed in RPM and fan noise in dBA, as the dock reports them. This is a question with an answer, it changes nothing.
+        public static (int rpm, double noise)? GetFanSpeed()
+        {
+            byte[] question = [XGM_REPORT_ID, 0xc0, 0x01, 0x01];
+            lock (_lock) try
+            {
+                HidDevice? device = GetDevice();
+                if (device is null) return null;
+
+                using HidStream stream = device.Open();
+                byte[] packet = new byte[device.GetMaxFeatureReportLength()];
+                question.CopyTo(packet, 0);
+                stream.SetFeature(packet);
+
+                byte[] answer = new byte[packet.Length];
+                answer[0] = XGM_REPORT_ID;
+                stream.GetFeature(answer);
+                // another program may have asked the dock something in between
+                if (!answer.AsSpan(0, 4).SequenceEqual(question)) return null;
+                return (answer[12] | answer[13] << 8, (answer[20] | answer[21] << 8) / 10.0);
+            }
+            catch (Exception) // the dock can vanish at any moment
+            {
+                return null;
+            }
+        }
+
         public static void Init()
         {
             Task.Run(() =>
@@ -79,9 +108,37 @@ namespace GHelper.USB
                 {
                     Write(Encoding.ASCII.GetBytes("^ASUS Tech.Inc."));
                     Write([XGM_REPORT_ID, 0xE4, 0x02]);
-                    Light(AppConfig.Is("xmg_light"));
+                    Light(IsLightOn);
+                    ApplyOwnLight();
                 }
             });
+        }
+
+        public static bool IsLightOn => AppConfig.Is("xmg_light");
+
+        // null: the dock follows the keyboard
+        public static AuraMode? LightOwnMode => AppConfig.Get("xgm_light_mode", -1) switch
+        {
+            < 0 => null,
+            (int)AuraMode.AuraRainbow => AuraMode.AuraStrobe, // saved before it was known that the dock strobes on 3
+            int mode => (AuraMode)mode,
+        };
+
+        // Effects of the 2025 dock (tried on a GC34): 0 static, 1 breathe, 2 colour cycle, 3 strobe.
+        // It has no known rainbow, and the keyboard's number for strobe leaves it dark.
+        private static AuraMode DockMode(AuraMode mode) => mode switch
+        {
+            AuraMode.AuraBreathe => mode,
+            AuraMode.AuraColorCycle or AuraMode.AuraRainbow => AuraMode.AuraColorCycle,
+            AuraMode.AuraStrobe => (AuraMode)3,
+            _ => AuraMode.AuraStatic,
+        };
+
+        public static Color LightColor => Color.FromArgb(AppConfig.Get("xgm_light_color", Color.White.ToArgb()));
+
+        private static void ApplyOwnLight()
+        {
+            if (IsLightOn && LightOwnMode is AuraMode mode) LightMode(mode, LightColor, LightColor, 0xeb);
         }
 
         public static void Light(bool status)
@@ -107,7 +164,7 @@ namespace GHelper.USB
             {
                 if (IsConnected())
                 {
-                    var msg = Aura.AuraMessage(mode, color, color2, speed);
+                    var msg = Aura.AuraMessage(DockMode(mode), color, color2, speed);
                     msg[0] = XGM_REPORT_ID;
                     Write(msg);
                     Write([XGM_REPORT_ID, 0xb4]);
@@ -120,7 +177,10 @@ namespace GHelper.USB
         {
             Task.Run(() =>
             {
-                if (IsConnected()) Light(AppConfig.Is("xmg_light"));
+                if (!IsConnected()) return;
+                Light(IsLightOn);
+                if (IsLightOn && LightOwnMode is null) Aura.ApplyAura();
+                else ApplyOwnLight();
             });
         }
 

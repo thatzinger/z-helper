@@ -384,6 +384,7 @@ namespace GHelper
             panelAudioContent.Controls.Add(panelSidetone);
             panelAudioContent.Controls.Add(panelVoicePrompt);
             panelAudioContent.Controls.Add(panelEqualizer);
+            InitCetraAudio();
             panelAudioContent.Dock = DockStyle.Top;
             panelAudioContent.Location = new Point(0, 40);
             panelAudioContent.Margin = new Padding(4);
@@ -1178,6 +1179,7 @@ namespace GHelper
             panelMain.Controls.Add(panelAudio);
             panelMain.Controls.Add(panelLighting);
             panelMain.Controls.Add(panelBatteryState);
+            InitCetraFirmware();
             panelMain.Location = new Point(0, 0);
             panelMain.MinimumSize = new Size(900, 0);
             panelMain.Name = "panelMain";

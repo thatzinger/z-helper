@@ -1,0 +1,505 @@
+diff --git a/app/AsusHeadsetSettings.Cetra.cs b/app/AsusHeadsetSettings.Cetra.cs
+new file mode 100644
+index 00000000..86f74573
+--- /dev/null
++++ b/app/AsusHeadsetSettings.Cetra.cs
+@@ -0,0 +1,131 @@
++using GHelper.Peripherals.Headset.Models;
++using GHelper.UI;
++using System.Diagnostics;
++
++namespace GHelper
++{
++    // Extra rows for the ROG Cetra Open, hidden for every other headset
++    public partial class AsusHeadsetSettings
++    {
++        private const string GearLink = "https://gearlink.asus.com/en";
++
++        private Panel panelCetraProfile = null!;
++        private Panel panelCetraToggles = null!;
++        private Panel panelCetraFirmware = null!;
++        private RComboBox comboBoxAudioProfile = null!;
++        private CheckBox checkBoxPhantomBass = null!;
++        private CheckBox checkBoxImmersion = null!;
++        private CheckBox checkBoxAutoVolume = null!;
++        private CheckBox checkBoxLowBatterySound = null!;
++        private Label labelFirmware = null!;
++
++        // Both are called from InitializeComponent, so they scale with the rest of the window
++        private void InitCetraAudio()
++        {
++            comboBoxAudioProfile = new RComboBox
++            {
++                DropDownStyle = ComboBoxStyle.DropDownList,
++                FlatStyle = FlatStyle.Flat,
++                Location = new Point(490, 8),
++                Name = "comboBoxAudioProfile",
++                Size = new Size(378, 40),
++            };
++            comboBoxAudioProfile.Items.AddRange(CetraOpen.AudioProfiles);
++            comboBoxAudioProfile.DropDownClosed += (s, e) =>
++            {
++                if (comboBoxAudioProfile.SelectedIndex >= 0) ChangeCetra(c => c.SetAudioProfile(comboBoxAudioProfile.SelectedIndex));
++            };
++
++            panelCetraProfile = new Panel { Dock = DockStyle.Top, Name = "panelCetraProfile", Size = new Size(872, 56) };
++            panelCetraProfile.Controls.Add(comboBoxAudioProfile);
++            panelCetraProfile.Controls.Add(new Label { Location = new Point(10, 8), Size = new Size(422, 44), Text = "Audio Profile" });
++
++            checkBoxPhantomBass = CetraCheck("Phantom Bass", 10);
++            checkBoxImmersion = CetraCheck("Immersion Mode", 300);
++            checkBoxAutoVolume = CetraCheck("Auto Volume", 610);
++            checkBoxPhantomBass.CheckedChanged += (s, e) => ChangeCetra(c => c.SetPhantomBass(checkBoxPhantomBass.Checked));
++            checkBoxImmersion.CheckedChanged += (s, e) => ChangeCetra(c => c.SetImmersion(checkBoxImmersion.Checked));
++            checkBoxAutoVolume.CheckedChanged += (s, e) => ChangeCetra(c => c.SetAutoVolume(checkBoxAutoVolume.Checked));
++
++            panelCetraToggles = new Panel { Dock = DockStyle.Top, Name = "panelCetraToggles", Size = new Size(872, 56) };
++            panelCetraToggles.Controls.AddRange(new Control[] { checkBoxPhantomBass, checkBoxImmersion, checkBoxAutoVolume });
++
++            panelAudioContent.Controls.Add(panelCetraToggles);
++            panelAudioContent.Controls.Add(panelCetraProfile);
++            // docked rows show in reverse order: toggles last, profile first
++            panelAudioContent.Controls.SetChildIndex(panelCetraToggles, 0);
++        }
++
++        private void InitCetraFirmware()
++        {
++            checkBoxLowBatterySound = CetraCheck("Low battery sound", 10);
++            checkBoxLowBatterySound.Name = "checkBoxLowBatterySound";
++            checkBoxLowBatterySound.Top = 160;
++            checkBoxLowBatterySound.Visible = false;
++            checkBoxLowBatterySound.CheckedChanged += (s, e) => ChangeCetra(c => c.SetLowBatterySound(checkBoxLowBatterySound.Checked));
++            panelEnergy.Controls.Add(checkBoxLowBatterySound);
++
++            labelFirmware = new Label { AutoSize = false, Location = new Point(10, 18), Name = "labelFirmware", Size = new Size(440, 44) };
++
++            var button = new RButton
++            {
++                BorderColor = Color.Transparent,
++                BorderRadius = 2,
++                FlatStyle = FlatStyle.Flat,
++                Location = new Point(490, 10),
++                Name = "buttonGearLink",
++                Secondary = true,
++                Size = new Size(378, 50),
++                Text = "Update in Gear Link",
++            };
++            button.Click += (s, e) =>
++            {
++                try { Process.Start(new ProcessStartInfo(GearLink) { UseShellExecute = true }); }
++                catch (Exception ex) { Logger.WriteLine("Gear Link: " + ex.Message); }
++            };
++
++            panelCetraFirmware = new Panel { Dock = DockStyle.Top, Name = "panelCetraFirmware", Size = new Size(872, 70) };
++            panelCetraFirmware.Controls.Add(button);
++            panelCetraFirmware.Controls.Add(labelFirmware);
++            panelMain.Controls.Add(panelCetraFirmware);
++            panelMain.Controls.SetChildIndex(panelCetraFirmware, 0);
++        }
++
++        private static CheckBox CetraCheck(string text, int left) => new()
++        {
++            AutoSize = true,
++            Location = new Point(left, 13),
++            Text = text,
++            UseVisualStyleBackColor = true,
++        };
++
++        // Sends one setting, then shows what the earphones report back
++        private void ChangeCetra(Action<CetraOpen> change)
++        {
++            if (loadingSettings || headset is not CetraOpen cetra) return;
++            change(cetra);
++            loadingSettings = true;
++            VisualizeAudio();
++            loadingSettings = false;
++        }
++
++        private void VisualizeCetra()
++        {
++            var cetra = headset as CetraOpen;
++            panelCetraProfile.Visible = panelCetraToggles.Visible = panelCetraFirmware.Visible = checkBoxLowBatterySound.Visible = cetra is not null;
++            if (cetra is null) return;
++
++            comboBoxAudioProfile.SelectedIndex = cetra.AudioProfile;
++            checkBoxPhantomBass.Checked = cetra.PhantomBass;
++            checkBoxImmersion.Checked = cetra.Immersion;
++            checkBoxAutoVolume.Checked = cetra.AutoVolume;
++            checkBoxLowBatterySound.Checked = cetra.LowBatterySound;
++            labelLowBatteryWarning.Text = "Low Battery Light at"; // Gear Link: "Lighting Alert"
++            labelFirmware.Text = "Earphone firmware " + cetra.Firmware;
++
++            // The profile list replaces G-Helper's own presets, and only Customize profiles can be edited
++            comboBoxEqualizerPreset.Visible = false;
++            panelEqualizerBands.Enabled = cetra.CanEditEqualizer;
++        }
++    }
++}
+diff --git a/app/AsusHeadsetSettings.Designer.cs b/app/AsusHeadsetSettings.Designer.cs
+index 389eeb3f..b881f075 100644
+--- a/app/AsusHeadsetSettings.Designer.cs
++++ b/app/AsusHeadsetSettings.Designer.cs
+@@ -384,6 +384,7 @@ namespace GHelper
+             panelAudioContent.Controls.Add(panelSidetone);
+             panelAudioContent.Controls.Add(panelVoicePrompt);
+             panelAudioContent.Controls.Add(panelEqualizer);
++            InitCetraAudio();
+             panelAudioContent.Dock = DockStyle.Top;
+             panelAudioContent.Location = new Point(0, 40);
+             panelAudioContent.Margin = new Padding(4);
+@@ -1178,6 +1179,7 @@ namespace GHelper
+             panelMain.Controls.Add(panelAudio);
+             panelMain.Controls.Add(panelLighting);
+             panelMain.Controls.Add(panelBatteryState);
++            InitCetraFirmware();
+             panelMain.Location = new Point(0, 0);
+             panelMain.MinimumSize = new Size(900, 0);
+             panelMain.Name = "panelMain";
+diff --git a/app/AsusHeadsetSettings.cs b/app/AsusHeadsetSettings.cs
+index eb9d25f9..9fdaad06 100644
+--- a/app/AsusHeadsetSettings.cs
++++ b/app/AsusHeadsetSettings.cs
+@@ -286,6 +286,7 @@ namespace GHelper
+             comboBoxAncLevel.SelectedIndex = headset.AncLevel;
+             panelAncLevel.Enabled = headset.AncMode == 1;
+             checkBoxDirac.Checked = headset.Dirac;
++            VisualizeCetra();
+         }
+ 
+         private void VisualizeEnergy()
+diff --git a/app/Peripherals/Headset/AsusHeadset.cs b/app/Peripherals/Headset/AsusHeadset.cs
+index 30d7893d..512d03cd 100644
+--- a/app/Peripherals/Headset/AsusHeadset.cs
++++ b/app/Peripherals/Headset/AsusHeadset.cs
+@@ -501,7 +501,7 @@ namespace GHelper.Peripherals.Headset
+             WriteForResponse(new byte[] { reportId, 0x51, 0x10, 0x00, 0x00, 0x00 });
+         }
+ 
+-        public void SetLighting(HeadsetLightingMode mode, int brightness, Color color)
++        public virtual void SetLighting(HeadsetLightingMode mode, int brightness, Color color)
+         {
+             if (!HasRGB()) return;
+ 
+@@ -601,7 +601,7 @@ namespace GHelper.Peripherals.Headset
+             return true;
+         }
+ 
+-        public void ReadAudio()
++        public virtual void ReadAudio()
+         {
+             if (!IsDeviceReady) return;
+ 
+@@ -633,7 +633,7 @@ namespace GHelper.Peripherals.Headset
+             }
+         }
+ 
+-        public void SetVoicePrompt(int value)
++        public virtual void SetVoicePrompt(int value)
+         {
+             WriteForResponse(new byte[] { reportId, 0x41, 0x0A, 0x00, 0x00, (byte)value });
+             VoicePrompt = value;
+@@ -666,7 +666,7 @@ namespace GHelper.Peripherals.Headset
+             Logger.WriteLine(GetDisplayName() + ": Dirac " + (enabled ? "on" : "off"));
+         }
+ 
+-        public void SetEqualizerBand(int band, int gain)
++        public virtual void SetEqualizerBand(int band, int gain)
+         {
+             if (!EqualizerEnabled) SetEqualizer(true);
+ 
+@@ -675,7 +675,7 @@ namespace GHelper.Peripherals.Headset
+             Logger.WriteLine(GetDisplayName() + $": Equalizer band {band} gain {gain}");
+         }
+ 
+-        public void SetEqualizer(bool enabled)
++        public virtual void SetEqualizer(bool enabled)
+         {
+             WriteForResponse(new byte[] { reportId, 0x41, 0x03, 0x00, 0x00, (byte)(enabled ? 1 : 0) });
+             EqualizerEnabled = enabled;
+@@ -683,7 +683,7 @@ namespace GHelper.Peripherals.Headset
+         }
+ 
+         // the table right after the enable is ignored by the firmware, so pause and then send every band as well
+-        public void SetEqualizerGains(byte[] gains)
++        public virtual void SetEqualizerGains(byte[] gains)
+         {
+             WriteForResponse(new byte[] { reportId, 0x41, 0x03, 0x00, 0x00, 0x01 });
+             Thread.Sleep(100);
+diff --git a/app/Peripherals/Headset/Models/CetraOpen.cs b/app/Peripherals/Headset/Models/CetraOpen.cs
+new file mode 100644
+index 00000000..a567861b
+--- /dev/null
++++ b/app/Peripherals/Headset/Models/CetraOpen.cs
+@@ -0,0 +1,260 @@
++namespace GHelper.Peripherals.Headset.Models
++{
++    // ROG Cetra Open Wireless (USB dongle).
++    // Same packet layout as the other headsets, but different command numbers: for example the usual
++    // battery read is "protocol version" here, and the usual lighting write would change Immersion Mode.
++    // So commands of the base class are blocked, and only the ones listed below can reach the earphones.
++    public class CetraOpen : AsusHeadset
++    {
++        private const byte GetCommand = 0x12, SetCommand = 0x51;
++
++        private const byte DeviceInfo = 0x00, ConnectionStatus = 0x01, PowerSaving = 0x10, ChargingStatus = 0x11, BatteryLevel = 0x12,
++            Prompt = 0x20, EqualizerStatus = 0x24, EqualizerConfig = 0x25, AutoVolumeStatus = 0x26, PhantomBassStatus = 0x27,
++            ImmersionStatus = 0x28, AudioProfileConfig = 0x2E, LightingStatus = 0x30, LightingConfig = 0x31, LightingEffect = 0x34;
++
++        // Settings only. Reset, pairing and firmware commands are deliberately not here.
++        private static readonly byte[] writable = { PowerSaving, Prompt, EqualizerStatus, EqualizerConfig, AutoVolumeStatus,
++            PhantomBassStatus, ImmersionStatus, AudioProfileConfig, LightingStatus, LightingConfig, LightingEffect };
++
++        public static readonly string[] AudioProfiles = { "Communication", "Flat", "FPS", "Immersive", "Movie", "Music", "Customize 1", "Customize 2", "Customize 3" };
++        private const int FirstCustomProfile = 6;
++        private const int MaxGain = 24;
++
++        public int AudioProfile { get; private set; }
++        public bool PhantomBass { get; private set; }
++        public bool Immersion { get; private set; }
++        public bool AutoVolume { get; private set; }
++        public string Firmware { get; private set; } = "";
++
++        // ASUS's own sound profiles are left as they are, only the Customize ones can be edited
++        public bool CanEditEqualizer => AudioProfile >= FirstCustomProfile;
++
++        private int left = -1, right = -1, box = -1;
++        private byte equalizerProfile = 1;
++        private byte lowBatteryVoice = 1;
++
++        public CetraOpen() : base(0x0B05, 0x1CAC)
++        {
++        }
++
++        public override string GetDisplayName() => "ROG Cetra Open";
++
++        public override HeadsetLightingMode[] SupportedLightingModes() =>
++            new[] { HeadsetLightingMode.Static, HeadsetLightingMode.Breathing, HeadsetLightingMode.Strobing, HeadsetLightingMode.ColorCycle };
++
++        public override int MaxEqualizerGain() => MaxGain;
++        public override (string Name, byte[] Gains)[] EqualizerPresets => Array.Empty<(string, byte[])>();
++        public override bool HasSidetone() => false;
++        public override bool HasNoiseReduction() => false;
++        public override bool HasReset() => false;
++
++        // Anything the base class sends ends here
++        protected override byte[]? WriteForResponse(byte[] packet)
++        {
++            Logger.WriteLine(GetDisplayName() + ": blocked a command meant for other headsets: " + BitConverter.ToString(packet, 0, Math.Min(packet.Length, 6)));
++            return null;
++        }
++
++        private byte[]? Ask(byte key, params byte[] data) =>
++            base.WriteForResponse(new byte[] { reportId, GetCommand, key, 0x00, 0x00 }.Concat(data).ToArray());
++
++        private bool Send(byte key, params byte[] data)
++        {
++            if (!writable.Contains(key)) return false;
++            return base.WriteForResponse(new byte[] { reportId, SetCommand, key, 0x00, 0x00 }.Concat(data).ToArray()) is not null;
++        }
++
++        private static byte Flag(bool on) => (byte)(on ? 1 : 0);
++
++        public override void SynchronizeDevice()
++        {
++            ReadBattery();
++            if (!IsDeviceReady) return;
++            ReadInfo();
++            ReadLighting();
++            ReadAudio();
++            ReadPower();
++        }
++
++        public override void ReadBattery()
++        {
++            byte[]? connection = Ask(ConnectionStatus);
++            byte[]? level = connection is not null && connection[5] != 0 ? Ask(BatteryLevel) : null;
++
++            left = Level(level, 5);
++            right = Level(level, 6);
++            box = Level(level, 7);
++
++            int[] buds = new[] { left, right }.Where(b => b > 0).ToArray();
++            bool ok = buds.Length > 0;
++            Battery = ok ? buds.Min() : -1;
++            Charging = ok && Ask(ChargingStatus) is byte[] charging && charging[5] != 0;
++
++            SetDeviceReady(ok);
++            if (ok) OnBatteryUpdated();
++        }
++
++        private static int Level(byte[]? response, int index) =>
++            response is not null && response[index] <= 100 ? response[index] : -1;
++
++        public override string BatteryText()
++        {
++            var parts = new List<string>();
++            if (left > 0) parts.Add("L " + left + "%");
++            if (right > 0) parts.Add("R " + right + "%");
++            if (box > 0) parts.Add("Case " + box + "%");
++            return string.Join("   ", parts);
++        }
++
++        private void ReadInfo()
++        {
++            byte[]? info = Ask(DeviceInfo);
++            if (info is null) return;
++            // 3 bytes each for earbuds, dongle and case, lowest part first and written in hex
++            Firmware = $"{info[7]:X}.{info[6]:X}.{info[5]:X2}";
++            if (info[15] >= 1 && info[15] <= 4) effect = (HeadsetLightingMode)info[15];
++            if (info[17] < AudioProfiles.Length) AudioProfile = info[17];
++        }
++
++        private bool ReadPower()
++        {
++            byte[]? power = Ask(PowerSaving);
++            if (power is null) return false;
++            SleepTimer = power[5];
++            LowBatteryWarning = power[6];
++            lowBatteryVoice = power[7];
++            return true;
++        }
++
++        public override void SetEnergySettings(int lowBatteryWarning, int sleepTimer)
++        {
++            Send(PowerSaving, (byte)sleepTimer, (byte)lowBatteryWarning, lowBatteryVoice);
++            ReadPower();
++        }
++
++        // Spoken or beeped warning; the percentage above only controls the blinking light
++        public bool LowBatterySound => lowBatteryVoice != 0;
++
++        public void SetLowBatterySound(bool on)
++        {
++            if (!ReadPower()) return; // the three settings travel together, so the other two must be current
++            Send(PowerSaving, (byte)SleepTimer, (byte)LowBatteryWarning, (byte)(on ? 1 : 0));
++            ReadPower();
++        }
++
++        public override void ReadLighting()
++        {
++            byte[]? status = Ask(LightingStatus);
++            ReadEffect(effect);
++            LightingMode = status is not null && status[5] == 0 ? HeadsetLightingMode.Off : effect;
++        }
++
++        private void ReadEffect(HeadsetLightingMode mode)
++        {
++            byte[]? config = Ask(LightingConfig, (byte)mode);
++            if (config is null) return;
++            Brightness = Math.Min(config[6], (byte)100);
++            LightingColor = Color.FromArgb(config[7], config[8], config[9]);
++        }
++
++        public override void SetLighting(HeadsetLightingMode mode, int brightness, Color color)
++        {
++            if (mode == HeadsetLightingMode.Off)
++            {
++                Send(LightingStatus, 0);
++                ReadLighting();
++                return;
++            }
++
++            if (!SupportedLightingModes().Contains(mode)) return;
++            if (LightingMode == HeadsetLightingMode.Off) Send(LightingStatus, 1);
++
++            // Every effect remembers its own colour. Colour cycle has none, so its black is never carried over.
++            if (mode != effect && Send(LightingEffect, (byte)mode)) effect = mode;
++            bool black = color.R == 0 && color.G == 0 && color.B == 0;
++            if (mode == HeadsetLightingMode.ColorCycle) color = Color.Black;
++            else if (black)
++            {
++                ReadEffect(mode);
++                color = LightingColor;
++            }
++
++            brightness = (int)Math.Round(Math.Clamp(brightness, 0, 100) / 10.0) * 10;
++            Send(LightingConfig, (byte)mode, (byte)brightness, color.R, color.G, color.B);
++            ReadLighting();
++        }
++
++        public override void ReadAudio()
++        {
++            if (!IsDeviceReady) return;
++
++            byte[]? config = Ask(AudioProfileConfig, (byte)AudioProfile);
++            if (config is not null)
++            {
++                PhantomBass = config[5] == 1;
++                EqualizerEnabled = config[6] == 1;
++                equalizerProfile = config[7];
++                for (int i = 0; i < Math.Min((int)config[8], 10); i++)
++                {
++                    int band = config[9 + i * 2];
++                    if (band < EqualizerGains.Length) EqualizerGains[band] = Math.Min(config[10 + i * 2], (byte)MaxGain);
++                }
++            }
++
++            if (Ask(AutoVolumeStatus) is byte[] auto) AutoVolume = auto[5] == 1;
++            if (Ask(ImmersionStatus) is byte[] immersion) Immersion = immersion[5] == 1;
++            if (Ask(Prompt) is byte[] prompt) VoicePrompt = prompt[5];
++        }
++
++        public void SetAudioProfile(int profile)
++        {
++            if (profile < 0 || profile >= AudioProfiles.Length) return;
++            if (Send(AudioProfileConfig, (byte)profile)) AudioProfile = profile;
++            ReadAudio();
++        }
++
++        public void SetPhantomBass(bool on)
++        {
++            Send(PhantomBassStatus, (byte)AudioProfile, Flag(on));
++            ReadAudio();
++        }
++
++        public void SetImmersion(bool on)
++        {
++            Send(ImmersionStatus, Flag(on));
++            ReadAudio();
++        }
++
++        public void SetAutoVolume(bool on)
++        {
++            Send(AutoVolumeStatus, Flag(on));
++            ReadAudio();
++        }
++
++        public override void SetVoicePrompt(int value)
++        {
++            Send(Prompt, (byte)value);
++            ReadAudio();
++        }
++
++        public override void SetEqualizer(bool enabled)
++        {
++            Send(EqualizerStatus, (byte)AudioProfile, Flag(enabled));
++            ReadAudio();
++        }
++
++        public override void SetEqualizerBand(int band, int gain)
++        {
++            if (!CanEditEqualizer) return;
++            if (!EqualizerEnabled) Send(EqualizerStatus, (byte)AudioProfile, 1);
++            Send(EqualizerConfig, (byte)AudioProfile, equalizerProfile, 1, (byte)band, (byte)Math.Clamp(gain, 0, MaxGain));
++            ReadAudio();
++        }
++
++        public override void SetEqualizerGains(byte[] gains)
++        {
++            if (!CanEditEqualizer) return;
++            for (int band = 0; band < gains.Length; band++) SetEqualizerBand(band, gains[band]);
++        }
++    }
++}
+diff --git a/app/Peripherals/PeripheralsProvider.cs b/app/Peripherals/PeripheralsProvider.cs
+index 0f422d91..1606f175 100644
+--- a/app/Peripherals/PeripheralsProvider.cs
++++ b/app/Peripherals/PeripheralsProvider.cs
+@@ -600,6 +600,7 @@ namespace GHelper.Peripherals
+             DetectHeadset(new Clavis());
+             DetectHeadset(new DeltaS());
+             DetectHeadset(new CetraRgb());
++            DetectHeadset(new CetraOpen());
+             DetectHeadset(new StrixGo24());
+         }
+ 

@@ -444,7 +444,7 @@ namespace GHelper
             sliderBrightness.ValueChanged += SliderBrightness_ValueChanged;
 
             panelXGM.Visible = XGM.IsConnected();
-            checkXGM.Checked = !(AppConfig.Get("xmg_light") == 0);
+            checkXGM.Checked = XGM.IsLightOn;
             checkXGM.CheckedChanged += CheckXGM_CheckedChanged;
 
             numericBacklightTime.Value = AppConfig.Get("keyboard_timeout", 60);
@@ -866,7 +866,8 @@ namespace GHelper
         private void CheckXGM_CheckedChanged(object? sender, EventArgs e)
         {
             AppConfig.Set("xmg_light", (checkXGM.Checked ? 1 : 0));
-            XGM.Light(checkXGM.Checked);
+            XGM.InitLight();
+            Program.settingsForm.RefreshXgmLight();
         }
 
         private void CheckELMB_CheckedChanged(object? sender, EventArgs e)

@@ -864,6 +864,11 @@ namespace GHelper.Input
             }
         }
 
+        public const string KeepDesktopKey = "keep_desktop_mode";
+
+        // sensor and result: 0 = tablet, 1 = desktop
+        public static int SlateModeFor(int sensor, bool keepDesktop) => keepDesktop ? 1 : sensor;
+
         public static void TabletMode()
         {
             if (AppConfig.Is("disable_tablet")) return;
@@ -874,7 +879,7 @@ namespace GHelper.Input
 
             Logger.WriteLine($"Tablet: {tabletState} | SlateMode: {slateState} | Touchpad: {touchpadState}");
 
-            if (slateState >= 0) SetSlateMode(slateState);
+            if (slateState >= 0) SetSlateMode(SlateModeFor(slateState, AppConfig.Is(KeepDesktopKey)));
             if (tabletState && touchpadState || !tabletState && !touchpadState) ToggleTouchpad();
         }
 

@@ -24,7 +24,6 @@ namespace GHelper
     {
         ContextMenuStrip contextMenuStrip = new CustomContextMenu();
         ToolStripMenuItem menuEco, menuStandard, menuUltimate, menuOptimized;
-        DonateControl donateControl;
 
         public GPUModeControl gpuControl;
         public AllyControl allyControl;
@@ -95,14 +94,13 @@ namespace GHelper
             UpdateKeyboardLabel();
             labelMatrix.Text = Properties.Strings.AnimeMatrix;
             labelRearLight.Text = Properties.Strings.RearLight;
-            labelBatteryTitle.Text = Properties.Strings.BatteryChargeLimit;
+            labelBatteryTitle.Text = "Charge Limit";
 
             checkStartup.Text = Properties.Strings.RunOnStartup;
 
             buttonMatrix.Text = "Matrix";
             buttonQuit.Text = Properties.Strings.Quit;
             buttonUpdates.Text = Properties.Strings.Updates;
-            buttonDonate.Text = Properties.Strings.Donate;
 
             buttonController.Text = Properties.Strings.Controller;
             labelAlly.Text = Properties.Strings.AllyController;
@@ -195,6 +193,8 @@ namespace GHelper
             buttonController.Click += ButtonHandheld_Click;
 
             labelCPUFan.Click += LabelCPUFan_Click;
+            LoadChipNames();
+            InitSectionValues();
             labelGPUFan.Click += LabelCPUFan_Click;
 
             comboMatrix.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -275,6 +275,7 @@ namespace GHelper
             buttonOverlay.Click += ButtonOverlay_Click;
             buttonOverlay.MouseUp += (s, e) => { if (e.Button == MouseButtons.Right) ToggleOverlay(); };
             buttonOverlay.Text = Properties.Strings.Overlay;
+            buttonMonitor.Click += (s, e) => MonitorToggle();
             buttonOverlayAlly.Click += ButtonOverlay_Click;
             buttonOverlayAlly.BorderColor = colorStandard;
             VisualiseOverlay();
@@ -286,7 +287,7 @@ namespace GHelper
             buttonAutoTDP.Click += ButtonAutoTDP_Click;
             buttonAutoTDP.BorderColor = colorTurbo;
 
-            Text = "G-Helper " + (ProcessHelper.IsUserAdministrator() ? "—" : "-") + " " + AppConfig.GetModelShort();
+            Text = ZBuild.Name + " " + (ProcessHelper.IsUserAdministrator() ? "—" : "-") + " " + AppConfig.GetModelShort();
             TopMost = AppConfig.Is("topmost");
 
             //This will auto position the window again when it resizes. Might mess with position if people drag the window somewhere else.
@@ -297,9 +298,6 @@ namespace GHelper
 
             labelVisual.Click += LabelVisual_Click;
             labelCharge.Click += LabelCharge_Click;
-
-            donateControl = new DonateControl(this, buttonDonate);
-            donateControl.Init();
 
             labelBacklight.ForeColor = colorStandard;
             labelBacklight.Click += LabelBacklight_Click;
@@ -523,13 +521,13 @@ namespace GHelper
         public void VisualiseAmdOled(bool status = false)
         {
             if (InvokeRequired) { Invoke(() => VisualiseAmdOled(status)); return; }
-            buttonAmdOled.Visible = status;
+            ShowNotice(buttonAmdOled, status);
         }
 
         public void VisualiseArmoury(bool status = false)
         {
             if (InvokeRequired) { Invoke(() => VisualiseArmoury(status)); return; }
-            buttonArmoury.Visible = status;
+            ShowNotice(buttonArmoury, status);
         }
 
         public void VisualiseDisabled()
@@ -796,7 +794,7 @@ namespace GHelper
                 else if (settings.PowerSetting == NativeMethods.PowerSettingGuid.EnergySaverStatus)
                 {
                     Logger.WriteLine("Battery Saver: " + settings.Data);
-                    buttonEnergySaver.Visible = settings.Data != 0;
+                    ShowNotice(buttonEnergySaver, settings.Data != 0);
                 }
                 else
                 {
@@ -966,8 +964,6 @@ namespace GHelper
                 contextMenuStrip.BackColor = this.BackColor;
                 contextMenuStrip.ForeColor = this.ForeColor;
             }
-
-            donateControl?.ApplyTheme();
         }
 
         private void ButtonXGM_Click(object? sender, EventArgs e)
@@ -1685,8 +1681,16 @@ namespace GHelper
             string battery = "";
             string charge = "";
 
-            await Task.Run(() => HardwareControl.ReadSensors());
+            int? cpuLoad = null, gpuLoad = null;
+            await Task.Run(() =>
+            {
+                HardwareControl.ReadSensors();
+                if (!Visible) return;
+                cpuLoad = HardwareControl.GetCPULoad();
+                if (AppConfig.NoGpu()) try { gpuLoad = HardwareControl.AmdApu().GetiGpuReadings().use; } catch { }
+            });
             if (Visible) _ = Task.Run((Action)PeripheralsProvider.RefreshBatteryForAllDevices);
+            if (Visible) _ = Task.Run(RefreshEgpu);
 
             if (HardwareControl.cpuTemp > 0)
                 cpuTemp = ": " + TempHelper.FormatTemp((double)HardwareControl.cpuTemp);
@@ -1713,6 +1717,7 @@ namespace GHelper
 
             string trayTip = "CPU" + cpuTemp + " " + cpuFan;
             if (gpuTemp.Length > 0) trayTip += "\nGPU" + gpuTemp + " " + gpuFan;
+            if (AppConfig.NoGpu()) trayTip = $"CPU{cpuTemp}\nGPU{gpuTemp}\nLeft fan: {HardwareControl.cpuFan}  Right fan: {HardwareControl.gpuFan}";
             if (battery.Length > 0) trayTip += "\n" + battery;
             
             if (Program.settingsForm.IsHandleCreated)
@@ -1721,8 +1726,7 @@ namespace GHelper
                     labelCPUFan.Text = "CPU" + cpuTemp + "  " + cpuFan;
                     labelGPUFan.Text = "GPU" + gpuTemp + "  " + gpuFan;
 
-                    if (HardwareControl.gpuFan is not null && AppConfig.NoGpu())
-                        labelMidFan.Text = "GPU" + gpuTemp + " " + gpuFan;
+                    if (AppConfig.NoGpu()) ShowChips(cpuLoad, cpuTemp, gpuLoad, gpuTemp);
 
                     if (HardwareControl.midFan is not null) 
                         labelMidFan.Text = "Mid " + midFan;
@@ -2087,7 +2091,7 @@ namespace GHelper
 
         public void VisualiseBatteryTitle(int limit)
         {
-            labelBatteryTitle.Text = Properties.Strings.BatteryChargeLimit + ": " + limit.ToString() + "%";
+            labelBatteryTitle.Text = "Charge Limit: " + limit.ToString() + "%";
         }
 
         public void VisualiseBattery(int limit)
@@ -2192,7 +2196,7 @@ namespace GHelper
                         composed = ControlHelper.OverlayChargeBars(composed, level, 5, barColor, iconWidth: iw, iconHeight: ih);
                     }
 
-                    b.Image = ControlHelper.ResizeImage(composed, ControlHelper.Scale);
+                    b.Image = ControlHelper.ResizeImage(composed, ControlHelper.Scale * CompactIcon);
                 }
 
                 b.Tag = state;
@@ -2371,8 +2375,11 @@ namespace GHelper
 
         private void AlignFnLock()
         {
+            if (sections) return; // they fill a row of their own
             buttonFnLock.Width = buttonOverlay.Width = (buttonKeyboard.Width - 8) / 2;
             buttonOverlay.Left = buttonFnLock.Left - 8 - buttonOverlay.Width;
+            buttonMonitor.Width = buttonOverlay.Width;
+            buttonMonitor.Left = buttonOverlay.Left - 8 - buttonMonitor.Width;
         }
 
         public void VisualiseOverlay()

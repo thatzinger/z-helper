@@ -45,6 +45,8 @@ namespace GHelper
         // The main entry point for the application
         public static void Main(string[] args)
         {
+            if (ZBuild.ReopenAsAdmin(args)) return;
+
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
 
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Logger.WriteLine("Unhandled: " + e.ExceptionObject);
@@ -77,6 +79,8 @@ namespace GHelper
 
             Logger.WriteLine("----------------------");
             Logger.WriteLine("App launched: " + AppConfig.GetModel() + " :" + Assembly.GetExecutingAssembly().GetName().Version.ToString() + CultureInfo.CurrentUICulture + (ProcessHelper.IsUserAdministrator() ? "." : ""));
+
+            if (!ZBuild.IsSupportedModel()) return;
 
             settingsForm = new SettingsForm();
             modeControl = new ModeControl();
@@ -119,7 +123,7 @@ namespace GHelper
 
             trayIcon = new NotifyIcon
             {
-                Text = "G-Helper",
+                Text = ZBuild.Name,
                 Icon = Properties.Resources.standard,
                 Visible = true
             };
