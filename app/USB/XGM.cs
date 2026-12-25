@@ -100,17 +100,57 @@ namespace GHelper.USB
             }
         }
 
+        // Whether the dock was there the last time anyone looked
+        private static bool wasConnected;
+
+        // The graphics card is still joining when the dock shows up, so leave the connection alone for a while
+        public const int SettleSeconds = 20;
+        private static int arrival;
+
         public static void Init()
         {
             Task.Run(() =>
             {
-                if (IsConnected())
+                if (wasConnected = IsConnected())
                 {
                     Write(Encoding.ASCII.GetBytes("^ASUS Tech.Inc."));
                     Write([XGM_REPORT_ID, 0xE4, 0x02]);
                     Light(IsLightOn);
                     ApplyOwnLight();
                 }
+            });
+        }
+
+        // After plugging in, Windows reports the power some seconds before the dock, so the light effect
+        // and fan curve sent at that moment reach nothing. Send them once the dock has arrived and settled.
+        public static void DeviceChanged()
+        {
+            Task.Run(() =>
+            {
+                bool before = wasConnected;
+                wasConnected = IsConnected();
+                bool arrived = wasConnected && !before;
+                if (!wasConnected) return;
+
+                Write(Encoding.ASCII.GetBytes("^ASUS Tech.Inc."));
+                Write([XGM_REPORT_ID, 0xE4, 0x02]);
+                Light(IsLightOn);
+                if (!arrived)
+                {
+                    ApplyOwnLight();
+                    return;
+                }
+
+                Logger.WriteLine("XG Mobile connected");
+                int mine = Interlocked.Increment(ref arrival);
+                Thread.Sleep(SettleSeconds * 1000);
+                if (mine != arrival || !IsConnected()) return; // it dropped out, or came back since
+
+                Logger.WriteLine("XG Mobile settled, sending its light and fan settings");
+                if (IsLightOn && LightOwnMode is null) Aura.ApplyAura();
+                else ApplyOwnLight();
+                if (AppConfig.IsApplyFans() && AppConfig.Is("xgm_fan")) SetFan(AppConfig.GetFanConfig(AsusFan.XGM));
+                else Reset();
             });
         }
 

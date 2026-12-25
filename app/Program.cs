@@ -116,6 +116,7 @@ namespace GHelper
 
             ProcessHelper.KillSmartDisplayControl();
             AsusService.StopOnStartup();
+            Task.Run(ArmouryPrompt.Apply);
 
             Application.EnableVisualStyles();
 

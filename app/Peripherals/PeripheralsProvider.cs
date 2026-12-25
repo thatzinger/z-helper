@@ -843,7 +843,7 @@ namespace GHelper.Peripherals
                 Program.inputDispatcher.Init();
                 Input.InputDispatcher.InitFNLock();
             }
-            XGM.Init();
+            XGM.DeviceChanged();
         }
     }
 }

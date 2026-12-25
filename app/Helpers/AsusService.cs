@@ -1,5 +1,4 @@
-﻿using GHelper.Ally;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Management;
 
 namespace GHelper.Helpers
@@ -21,16 +20,12 @@ namespace GHelper.Helpers
                 "ASUSSystemAnalysis",
                 "ASUSSystemDiagnosis",
                 "ASUSXGMobileService",
-                "AsusCertService"
+                "AsusCertService",
+                "AsusScreenXpertHostService",
+                "AsusROGLSLService"
         };
 
         //"AsusPTPService",
-
-        static List<string> servicesAC = new() {
-                "ArmouryCrateSEService",
-                "ArmouryCrateService",
-                "LightingService",
-        };
 
         private static bool IsRunning(string name)
         {
@@ -57,66 +52,81 @@ namespace GHelper.Helpers
         public static bool IsOSDRunning() => IsRunning("AsusOSD");
 
 
-        private static Dictionary<string, string> GetServiceStates()
+        // 1: the services are kept from starting with Windows, and stopped again if an ASUS update revives them
+        private const string KeepOffKey = "services_disabled";
+        private const string Installer = "AsusROGLSLService"; // asks to install Armoury Crate, so never switched on from here
+
+        public static bool IsKeptOff => AppConfig.Is(KeepOffKey);
+
+        private static List<(string name, bool running, bool disabled)> GetServices()
         {
-            var names = AppConfig.IsStopAC() ? services.Concat(servicesAC) : services;
-            var states = new Dictionary<string, string>();
+            var found = new List<(string, bool, bool)>();
             try
             {
-                string filter = string.Join(" OR ", names.Select(name => $"Name='{name}'"));
-                using var searcher = new ManagementObjectSearcher($"SELECT Name, State FROM Win32_Service WHERE {filter}");
+                string filter = string.Join(" OR ", services.Select(name => $"Name='{name}'"));
+                using var searcher = new ManagementObjectSearcher($"SELECT Name, State, StartMode FROM Win32_Service WHERE {filter}");
                 foreach (ManagementObject mo in searcher.Get())
-                    states[(string)mo["Name"]] = (string)mo["State"];
+                    found.Add(((string)mo["Name"], (string)mo["State"] != "Stopped", (string)mo["StartMode"] == "Disabled"));
             }
             catch (Exception ex)
             {
                 Logger.WriteLine(ex.Message);
             }
-            return states;
+            return found;
         }
 
-        private static List<string> GetRunningServices()
+        private static void Run(string command, IEnumerable<string> names)
         {
-            return GetServiceStates().Where(s => s.Value != "Stopped").Select(s => s.Key).ToList();
+            string list = string.Join(",", names.Select(name => $"'{name}'"));
+            if (list == "") return;
+            string script = command.Replace("NAMES", list);
+            Logger.WriteLine(script);
+            ProcessHelper.RunCMD("powershell", script);
         }
 
-        public static int GetRunningCount()
+        // Which of the services "on" may touch: not the installer, nor the dock's service while its pop-up is blocked
+        public static IEnumerable<string> MayStart(IEnumerable<string> names) =>
+            names.Where(name => name != Installer && !(name == "ASUSXGMobileService" && ArmouryPrompt.IsBlocked));
+
+        public static int GetRunningCount() => GetServices().Count(s => s.running);
+
+        // True when none of them would start with Windows
+        public static bool IsStartupOff()
         {
-            return GetRunningServices().Count;
+            var found = GetServices();
+            return found.Count > 0 && found.All(s => s.disabled);
         }
-
 
         public static void StopAsusServices()
         {
-            foreach (string service in GetRunningServices())
-            {
-                ProcessHelper.StopDisableService(service, servicesAC.Contains(service) ? "Manual" : "Disabled");
-            }
+            Run("Stop-Service -Name NAMES -Force", GetServices().Where(s => s.running).Select(s => s.name));
+        }
 
-            if (GetRunningCount() == 0) AppConfig.Set("services_disabled", 1);
-
-            if (AppConfig.IsAlly()) AllyControl.ApplyMode((ControllerMode)AppConfig.Get("controller_mode", (int)ControllerMode.Auto), true);
+        public static void SetStartup(bool withWindows)
+        {
+            AppConfig.Set(KeepOffKey, withWindows ? 0 : 1);
+            var names = GetServices().Where(s => s.disabled == withWindows).Select(s => s.name);
+            if (withWindows) Run("Get-Service -Name NAMES | Set-Service -StartupType Automatic", MayStart(names));
+            else Run("Get-Service -Name NAMES | Set-Service -StartupType Disabled", names);
         }
 
         public static void StartAsusServices()
         {
-            AppConfig.Set("services_disabled", 0);
-            foreach (string service in GetServiceStates().Keys)
-            {
-                ProcessHelper.StartEnableService(service);
-            }
+            SetStartup(true); // Windows refuses to start a disabled service
+            Run("Start-Service -Name NAMES", MayStart(GetServices().Where(s => !s.running).Select(s => s.name)));
         }
 
         public static void StopOnStartup()
         {
             if (AppConfig.Is("services_skip")) return;
-            if (!AppConfig.Is("services_disabled") || !ProcessHelper.IsUserAdministrator()) return;
-            if (GetRunningCount() == 0) return;
+            if (!IsKeptOff || !ProcessHelper.IsUserAdministrator()) return;
 
-            Logger.WriteLine("ASUS services revived, re-stopping on startup");
             Task.Run(() =>
             {
+                if (GetServices().All(s => s.disabled && !s.running)) return;
+                Logger.WriteLine("ASUS services revived, switching them off again");
                 StopAsusServices();
+                SetStartup(false);
                 Program.inputDispatcher?.Init();
             });
         }

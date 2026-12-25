@@ -12,6 +12,8 @@ A light control app for the **ROG Flow Z13 (2025), model GZ302**, made from [G-H
 - **XG Mobile (2025):** use, power, temperature, fan curve, saved clock offsets and lighting
 - **Monitor:** a window with the readings of the processor, both graphics chips, fans, memory and storage
 - **Desktop mode when the keyboard is detached**, if you prefer it over tablet mode
+- **No more Armoury Crate install pop-ups** when you plug in the XG Mobile: turn it on under Extra
+- **ASUS's background services are optional:** stop them, and keep them from starting with Windows, under Extra
 - **ROG Cetra Open Wireless earphones:** battery, sound and lighting settings
 
 ## XG Mobile models

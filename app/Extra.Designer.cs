@@ -1219,6 +1219,7 @@ namespace GHelper
             panelSettings.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             panelSettings.Controls.Add(checkELMB);
             InitKeepDesktop();
+            InitArmouryPrompt();
             panelSettings.Controls.Add(checkAutoToggleClamshellMode);
             panelSettings.Controls.Add(checkTopmost);
             panelSettings.Controls.Add(checkNoOverdrive);
@@ -1721,6 +1722,7 @@ namespace GHelper
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
             ClientSize = new Size(1013, 1759);
             Controls.Add(panelServices);
+            InitServicesStartup();
             Controls.Add(panelPower);
             Controls.Add(panelSettings);
             Controls.Add(panelOptimalBrightness);
@@ -1732,6 +1734,7 @@ namespace GHelper
             Controls.Add(panelBacklightHeader);
             Controls.Add(panelBindings);
             Controls.Add(panelBindingsHeader);
+            ArrangeWindow();
             FormBorderStyle = FormBorderStyle.FixedSingle;
             Margin = new Padding(5, 3, 5, 3);
             MaximizeBox = false;

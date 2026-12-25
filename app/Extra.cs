@@ -516,6 +516,7 @@ namespace GHelper
             InitVramMem();
 
             InitACPITesting();
+            NameOptions();
 
         }
 
@@ -783,11 +784,12 @@ namespace GHelper
             Task.Run(() =>
             {
                 int servicesCount = AsusService.GetRunningCount();
-                if (!IsDisposed) Invoke(() => VisualiseServices(servicesCount));
+                bool startupOff = AsusService.IsStartupOff();
+                if (!IsDisposed) Invoke(() => VisualiseServices(servicesCount, startupOff));
             });
         }
 
-        private void VisualiseServices(int servicesCount)
+        private void VisualiseServices(int servicesCount, bool startupOff)
         {
             if (servicesCount > 0)
             {
@@ -803,11 +805,16 @@ namespace GHelper
             labelServices.Text = Properties.Strings.AsusServicesRunning + ":  " + servicesCount;
             buttonServices.Enabled = true;
 
+            loadingServices = true;
+            checkServicesOff.Checked = startupOff;
+            loadingServices = false;
+            checkServicesOff.Enabled = true;
+
         }
 
         public void ServiesToggle()
         {
-            buttonServices.Enabled = false;
+            buttonServices.Enabled = checkServicesOff.Enabled = false;
 
             if (AsusService.GetRunningCount() > 0)
             {
