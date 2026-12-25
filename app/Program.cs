@@ -45,7 +45,7 @@ namespace GHelper
         // The main entry point for the application
         public static void Main(string[] args)
         {
-            if (ZBuild.ReopenAsAdmin(args)) return;
+            if (ZBuild.OpenRunningCopy(args) || ZBuild.ReopenAsAdmin(args)) return;
 
             Application.SetHighDpiMode(HighDpiMode.SystemAware);
 
@@ -214,7 +214,7 @@ namespace GHelper
                     });
                     break;
                 default:
-                    Task.Run(Startup.StartupCheck);
+                    if (!AppConfig.Is("skip_startup_check")) Task.Run(Startup.StartupCheck); // set for test copies
                     break;
             }
 
@@ -227,6 +227,12 @@ namespace GHelper
                 hardwareOverlay?.StartOverlay();
 
             Application.ApplicationExit += OnExit;
+            ZBuild.ListenForOpen(() => settingsForm.BeginInvoke(() =>
+            {
+                Logger.WriteLine("Started again, opening the window");
+                if (settingsForm.Visible) settingsForm.ShowAll();
+                else SettingsToggle(false);
+            }));
             Application.Run();
         }
 

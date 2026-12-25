@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace GHelper.Helpers
 {
@@ -32,6 +35,49 @@ namespace GHelper.Helpers
             Logger.WriteLine("Model not supported: " + AppConfig.GetModel());
             MessageBox.Show("Z-Helper is made only for the ROG Flow Z13 (2025), model GZ302.\n\nFor other ASUS laptops please use the original G-Helper:\nhttps://github.com/seerge/g-helper", Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return false;
+        }
+
+        private const string OpenEventName = @"Local\Z-Helper-Open"; // one per signed-in user
+        private static EventWaitHandle? openEvent;
+
+        [DllImport("user32.dll")]
+        private static extern bool AllowSetForegroundWindow(int processId);
+
+        // Started again, for example from the taskbar: the running copy opens its window and this one is done, without asking for rights.
+        // A start as administrator goes on and replaces the running copy, which is how Z-Helper restarts itself with more rights.
+        public static bool OpenRunningCopy(string[] args)
+        {
+            if (args.Length > 0 || ProcessHelper.IsUserAdministrator()) return false;
+            try
+            {
+                if (!EventWaitHandleAcl.TryOpenExisting(OpenEventName, EventWaitHandleRights.Modify, out EventWaitHandle? running)) return false;
+                using (running)
+                {
+                    AllowSetForegroundWindow(-1); // only the program just clicked may pass on the right to come to the front
+                    return running.Set();
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.WriteLine("Running copy not reached: " + ex.Message);
+                return false;
+            }
+        }
+
+        public static void ListenForOpen(Action open)
+        {
+            try
+            {
+                // without this rule a copy with normal rights could not reach one that runs as administrator
+                var security = new EventWaitHandleSecurity();
+                security.AddAccessRule(new EventWaitHandleAccessRule(WindowsIdentity.GetCurrent().User!, EventWaitHandleRights.FullControl, AccessControlType.Allow));
+                openEvent = EventWaitHandleAcl.Create(false, EventResetMode.AutoReset, OpenEventName, out _, security);
+                ThreadPool.RegisterWaitForSingleObject(openEvent, (_, _) => open(), null, Timeout.Infinite, false);
+            }
+            catch (Exception ex)
+            {
+                Logger.WriteLine("Can't listen for a second start: " + ex.Message);
+            }
         }
 
         // The copy in Program Files keeps its settings in a protected folder, so it always needs administrator rights
