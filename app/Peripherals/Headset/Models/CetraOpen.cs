@@ -10,15 +10,19 @@ namespace GHelper.Peripherals.Headset.Models
 
         private const byte DeviceInfo = 0x00, ConnectionStatus = 0x01, PowerSaving = 0x10, ChargingStatus = 0x11, BatteryLevel = 0x12,
             Prompt = 0x20, EqualizerStatus = 0x24, EqualizerConfig = 0x25, AutoVolumeStatus = 0x26, PhantomBassStatus = 0x27,
-            ImmersionStatus = 0x28, AudioProfileConfig = 0x2E, LightingStatus = 0x30, LightingConfig = 0x31, LightingEffect = 0x34;
+            ImmersionStatus = 0x28, EqualizerProfile = 0x2D, AudioProfileConfig = 0x2E, LightingStatus = 0x30, LightingConfig = 0x31, LightingEffect = 0x34;
 
         // Settings only. Reset, pairing and firmware commands are deliberately not here.
         private static readonly byte[] writable = { PowerSaving, Prompt, EqualizerStatus, EqualizerConfig, AutoVolumeStatus,
-            PhantomBassStatus, ImmersionStatus, AudioProfileConfig, LightingStatus, LightingConfig, LightingEffect };
+            PhantomBassStatus, ImmersionStatus, EqualizerProfile, AudioProfileConfig, LightingStatus, LightingConfig, LightingEffect };
 
         public static readonly string[] AudioProfiles = { "Communication", "Flat", "FPS", "Immersive", "Movie", "Music", "Customize 1", "Customize 2", "Customize 3" };
         private const int FirstCustomProfile = 6;
         private const int MaxGain = 24;
+
+        // The earphones keep one list of equalizers for all sound profiles. This is the only one meant for editing:
+        // changing another, such as Default, would change every sound profile that uses it.
+        private const byte CustomEqualizer = 8;
 
         public int AudioProfile { get; private set; }
         public bool PhantomBass { get; private set; }
@@ -247,9 +251,22 @@ namespace GHelper.Peripherals.Headset.Models
         {
             if (!CanEditEqualizer) return;
             if (!EqualizerEnabled) Send(EqualizerStatus, (byte)AudioProfile, 1);
-            Send(EqualizerConfig, (byte)AudioProfile, equalizerProfile, 1, (byte)band, (byte)Math.Clamp(gain, 0, MaxGain));
+            if (equalizerProfile != CustomEqualizer && !UseCustomEqualizer()) return;
+            WriteBand(band, gain);
             ReadAudio();
         }
+
+        // Switches this sound profile to the Customize equalizer, starting from the curve on screen
+        private bool UseCustomEqualizer()
+        {
+            if (!Send(EqualizerProfile, CustomEqualizer)) return false;
+            equalizerProfile = CustomEqualizer;
+            for (int band = 0; band < EqualizerGains.Length; band++) WriteBand(band, EqualizerGains[band]);
+            return true;
+        }
+
+        private void WriteBand(int band, int gain) =>
+            Send(EqualizerConfig, (byte)AudioProfile, CustomEqualizer, 1, (byte)band, (byte)Math.Clamp(gain, 0, MaxGain));
 
         public override void SetEqualizerGains(byte[] gains)
         {
