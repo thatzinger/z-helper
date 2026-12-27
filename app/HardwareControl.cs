@@ -1160,7 +1160,7 @@ public static class HardwareControl
         }
         catch (Exception ex)
         {
-            Logger.WriteLine("Can't connect to GPU " + ex.Message);
+            Logger.WriteLine("Can't connect to GPU " + GHelper.Gpu.NVidia.NvError.Text(ex));
         }
     }
 

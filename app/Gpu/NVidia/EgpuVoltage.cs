@@ -38,7 +38,7 @@ namespace GHelper.Gpu.NVidia
             }
             catch (Exception ex)
             {
-                Logger.WriteLine("eGPU voltage: " + ex.Message);
+                Logger.WriteLine("eGPU voltage: " + NvError.Text(ex));
             }
             finally
             {

@@ -137,7 +137,7 @@ namespace GHelper
             }
             catch (Exception ex)
             {
-                Logger.WriteLine("eGPU clocks: " + ex.Message);
+                Logger.WriteLine("eGPU clocks: " + NvError.Text(ex));
                 return ("The card could not be reached.", 0, 0, false);
             }
             finally

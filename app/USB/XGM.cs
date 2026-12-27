@@ -54,9 +54,11 @@ namespace GHelper.USB
                 HidDevice? device = GetDevice();
                 if (device is null)
                 {
+                    Look(false);
                     Logger.WriteLine("XGM SUB device not found");
                     return;
                 }
+                if (!Look(true)) return; // still settling: everything is sent once it is done
 
                 using (HidStream hidStream = device.Open())
                 {
@@ -80,7 +82,7 @@ namespace GHelper.USB
             lock (_lock) try
             {
                 HidDevice? device = GetDevice();
-                if (device is null) return null;
+                if (!Look(device is not null) || device is null) return null;
 
                 using HidStream stream = device.Open();
                 byte[] packet = new byte[device.GetMaxFeatureReportLength()];
@@ -100,57 +102,60 @@ namespace GHelper.USB
             }
         }
 
-        // Whether the dock was there the last time anyone looked
-        private static bool wasConnected;
-
-        // The graphics card is still joining when the dock shows up, so leave the connection alone for a while
+        // The graphics card is still joining when the dock shows up, so nothing at all is sent for a while.
+        // Every command passes through Look, whichever part of the app it comes from.
         public const int SettleSeconds = 20;
-        private static int arrival;
+        private static readonly SettleGate gate = new(SettleSeconds * 1000);
 
-        public static void Init()
+        private static bool Look(bool connected)
         {
-            Task.Run(() =>
+            if (gate.Update(connected))
             {
-                if (wasConnected = IsConnected())
-                {
-                    Write(Encoding.ASCII.GetBytes("^ASUS Tech.Inc."));
-                    Write([XGM_REPORT_ID, 0xE4, 0x02]);
-                    Light(IsLightOn);
-                    ApplyOwnLight();
-                }
-            });
+                Logger.WriteLine($"XG Mobile connected, leaving it alone for {SettleSeconds} seconds");
+                int mine = gate.Arrivals;
+                Task.Run(() => Settle(mine));
+            }
+            return gate.Ready;
         }
 
-        // After plugging in, Windows reports the power some seconds before the dock, so the light effect
-        // and fan curve sent at that moment reach nothing. Send them once the dock has arrived and settled.
+        private static void Settle(int mine)
+        {
+            while (mine == gate.Arrivals && !gate.Ready)
+            {
+                Thread.Sleep(500);
+                gate.Update(IsConnected());
+                if (!gate.Present)
+                {
+                    Logger.WriteLine("XG Mobile dropped out before it had settled");
+                    return;
+                }
+            }
+            if (mine != gate.Arrivals) return; // it dropped out and came back, which has its own wait
+
+            Logger.WriteLine("XG Mobile settled, sending its light and fan settings");
+            Greet();
+            if (IsLightOn && LightOwnMode is null) Aura.ApplyAura();
+            else ApplyOwnLight();
+            if (AppConfig.IsApplyFans() && AppConfig.Is("xgm_fan")) SetFan(AppConfig.GetFanConfig(AsusFan.XGM));
+            else Reset();
+        }
+
+        private static void Greet()
+        {
+            Write(Encoding.ASCII.GetBytes("^ASUS Tech.Inc."));
+            Write([XGM_REPORT_ID, 0xE4, 0x02]);
+            Light(IsLightOn);
+        }
+
+        public static void Init() => DeviceChanged();
+
         public static void DeviceChanged()
         {
             Task.Run(() =>
             {
-                bool before = wasConnected;
-                wasConnected = IsConnected();
-                bool arrived = wasConnected && !before;
-                if (!wasConnected) return;
-
-                Write(Encoding.ASCII.GetBytes("^ASUS Tech.Inc."));
-                Write([XGM_REPORT_ID, 0xE4, 0x02]);
-                Light(IsLightOn);
-                if (!arrived)
-                {
-                    ApplyOwnLight();
-                    return;
-                }
-
-                Logger.WriteLine("XG Mobile connected");
-                int mine = Interlocked.Increment(ref arrival);
-                Thread.Sleep(SettleSeconds * 1000);
-                if (mine != arrival || !IsConnected()) return; // it dropped out, or came back since
-
-                Logger.WriteLine("XG Mobile settled, sending its light and fan settings");
-                if (IsLightOn && LightOwnMode is null) Aura.ApplyAura();
-                else ApplyOwnLight();
-                if (AppConfig.IsApplyFans() && AppConfig.Is("xgm_fan")) SetFan(AppConfig.GetFanConfig(AsusFan.XGM));
-                else Reset();
+                if (!Look(IsConnected())) return;
+                Greet();
+                ApplyOwnLight();
             });
         }
 

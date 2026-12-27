@@ -153,7 +153,7 @@ namespace GHelper.Display
                 catch (Exception ex) { Logger.WriteLine($"ELMB Intel: {ex.Message}"); }
 
                 try { aux ??= FindPanelNvidia(); }
-                catch (Exception ex) { Logger.WriteLine($"ELMB NVIDIA: {ex.Message}"); }
+                catch (Exception ex) { Logger.WriteLine($"ELMB NVIDIA: {GHelper.Gpu.NVidia.NvError.Text(ex)}"); }
             }
 
             return aux == null ? -1 : aux(value);

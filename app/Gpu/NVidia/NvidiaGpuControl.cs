@@ -76,8 +76,8 @@ public class NvidiaGpuControl : IGpuControl
         }
         catch (Exception ex)
         {
-            if (verboseLog) Logger.WriteLine($"GPU: {ex.Message}");
-            _lastState = ex.Message == "NVAPI_GPU_NOT_POWERED" ? GpuState.Asleep : GpuState.Off;
+            if (verboseLog) Logger.WriteLine($"GPU: {NvError.Text(ex)}");
+            _lastState = NvError.Text(ex) == "NVAPI_GPU_NOT_POWERED" ? GpuState.Asleep : GpuState.Off;
         }
         _lastStateTime = Environment.TickCount64;
         return _lastState;
@@ -187,12 +187,12 @@ public class NvidiaGpuControl : IGpuControl
                 }
                 catch (Exception ex)
                 {
-                    Logger.WriteLine(ex.Message);
+                    Logger.WriteLine(NvError.Text(ex));
                 }
         }
         catch (Exception ex)
         {
-            Logger.WriteLine(ex.Message);
+            Logger.WriteLine(NvError.Text(ex));
         }
 
         //GeneralApi.RestartDisplayDriver();
@@ -229,7 +229,7 @@ public class NvidiaGpuControl : IGpuControl
         }
         catch (Exception ex)
         {
-            Logger.WriteLine("GET GPU CLOCKS:" + ex.Message);
+            Logger.WriteLine("GET GPU CLOCKS:" + NvError.Text(ex));
             core = memory = 0;
             return false;
         }
@@ -264,7 +264,7 @@ public class NvidiaGpuControl : IGpuControl
         }
         catch (Exception ex)
         {
-            Logger.WriteLine("GET CLOCK LIMIT: " + ex.Message);
+            Logger.WriteLine("GET CLOCK LIMIT: " + NvError.Text(ex));
             return -1;
 
         }
@@ -338,7 +338,7 @@ public class NvidiaGpuControl : IGpuControl
         }
         catch (Exception ex)
         {
-            Logger.WriteLine("SET GPU CLOCKS: " + ex.Message);
+            Logger.WriteLine("SET GPU CLOCKS: " + NvError.Text(ex));
             return -1;
         }
 
@@ -355,7 +355,7 @@ public class NvidiaGpuControl : IGpuControl
         }
         catch (Exception ex)
         {
-            Debug.WriteLine(ex.Message);
+            Debug.WriteLine(NvError.Text(ex));
             return null;
         }
     }
