@@ -87,7 +87,7 @@ On the left are the power limits: **SPL** is what the processor may use all the 
 
 <img src="images/overlay.png" width="680" alt="The four overlay styles: Light, Default, Full and Complete">
 
-Shows readings on top of your game. There are four styles, from only the basics to everything. The large number on the left is the frame rate, which shows as dashes while no game is running.
+Shows readings on top of your game. There are four styles, from only the basics to everything. The large number on the left is the frame rate, which shows as dashes while no game is running. It needs Z-Helper to run as administrator.
 
 <img src="images/overlay-settings.png" width="400" alt="Overlay settings window">
 
