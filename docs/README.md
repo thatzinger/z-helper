@@ -56,11 +56,11 @@ The program is not signed, so Windows may warn you the first time. Keep the **AS
 | **2** | Mode | Silent, Balanced or Turbo. **Fans + Power** opens the [fan curves and power limits](#fans--power) |
 | **3** | XG Mobile | Use, power and temperature of its graphics card, with its fan curve and [clock offsets](#clock-offsets). Shown while the card is connected |
 | **4** | Screen | Refresh rate. **OD** is overdrive, which makes pixels change faster. Below it: colour mode, colour temperature and gamut |
-| **5** | Tools | [Monitor](#monitor), an overlay for games, FN-Lock and [Extra settings](#extra-settings) |
+| **5** | Tools | [Monitor](#monitor), an [overlay](#overlay) for games, FN-Lock and [Extra settings](#extra-settings) |
 | **6** | Lighting | Effect and colour of the rear light, the keyboard or the XG Mobile |
 | **7** | Devices | Connected ASUS devices, such as the [Cetra Open earphones](#rog-cetra-open-wireless) |
 | **8** | Charge Limit | Stops charging at the level you choose, to spare the battery |
-| **9** | Footer | Version, BIOS and driver updates, and Quit |
+| **9** | Footer | Version, [BIOS and driver updates](#updates), and Quit |
 
 ### Fans + Power
 
@@ -82,6 +82,16 @@ On the left are the power limits: **SPL** is what the processor may use all the 
 <td>Added while an XG Mobile is connected: clocks, power, voltage, fan speed, fan noise and video memory</td>
 </tr>
 </table>
+
+### Overlay
+
+<img src="images/overlay.png" width="680" alt="The four overlay styles: Light, Default, Full and Complete">
+
+Shows readings on top of your game. There are four styles, from only the basics to everything. The large number on the left is the frame rate, which shows as dashes while no game is running.
+
+<img src="images/overlay-settings.png" width="400" alt="Overlay settings window">
+
+Click **Overlay** in the main window to choose what each style shows, its size, transparency and colours. **Ctrl + Shift + Alt + O** turns it on or off.
 
 ### Clock offsets
 
@@ -105,6 +115,12 @@ Raises or lowers the core and memory clocks of the XG Mobile's card. The line be
 | **ASUS software** | Stop ASUS's background services, keep them from starting with Windows, and stop the **Armoury Crate pop-ups** |
 
 Options marked **(admin)** need Z-Helper to run as administrator.
+
+### Updates
+
+<img src="images/updates.png" width="560" alt="BIOS and driver updates window">
+
+Lists the BIOS, firmware and drivers that ASUS offers for your Z13, next to what you have. **Green** is up to date, **red** has an update and **grey** can't be checked. Click a version number to download it from ASUS; nothing is installed by itself.
 
 ### ROG Cetra Open Wireless
 
